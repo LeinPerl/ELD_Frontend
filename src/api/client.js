@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "https://eld-backend-xi.vercel.app",
+  baseURL: "https://eld-backend-xi.vercel.app/api/",
   headers: { "Content-Type": "application/json" },
 });
 
