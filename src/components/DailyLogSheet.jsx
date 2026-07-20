@@ -1,124 +1,43 @@
-import { Box, Typography, Stack } from '@mui/material';
+import { Box, Typography, Stack, IconButton, Tooltip, useTheme } from '@mui/material';
+import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
 import { colors, dataFont } from '../theme/theme';
+import {
+  ROWS,
+  isRemarkSegment,
+  shortenLocation,
+  CHART_WIDTH,
+  VIEWBOX_HEIGHT,
+  LEFT_GUTTER,
+  RIGHT_GUTTER,
+  GRID_WIDTH,
+  GRID_TOP,
+  GRID_BOTTOM,
+  REMARKS_BASELINE,
+  ROW_HEIGHT,
+  hourToX,
+  rowY,
+  rowCenter,
+  buildPath,
+  formatHours,
+  layoutRemarks,
+} from '../utils/dailyLogUtils';
 
-// Row order matches the paper ELD form top to bottom.
-const ROWS = [
-  { key: 'OFF', label: 'Off Duty' },
-  { key: 'SB', label: 'Sleeper Berth' },
-  { key: 'D', label: 'Driving' },
-  { key: 'ON', label: 'On Duty (not driving)' },
-];
-
-// Only genuine stops/status-change events belong in Remarks — not the
-// background driving segments, and not the generic midnight "Off Duty"
-// filler that just pads the day out before the trip actually starts.
-const REMARK_KINDS = new Set([
-  'inspection',
-  'pickup',
-  'dropoff',
-  'fuel',
-  'rest',
-  'restart',
-  'posttrip',
-  'recapture',
-]);
-
-function isRemarkSegment(seg) {
-  if (REMARK_KINDS.has(seg.kind)) return true;
-  if (seg.kind === 'break' && seg.label && seg.label !== 'Off Duty') return true;
-  return false;
-}
-
-// Remarks show a stop's location and what happened there — not a duration
-// and not the clock time, matching how a driver annotates the remarks strip.
-
-const US_STATE_ABBR = {
-  Alabama: 'AL', Alaska: 'AK', Arizona: 'AZ', Arkansas: 'AR', California: 'CA',
-  Colorado: 'CO', Connecticut: 'CT', Delaware: 'DE', Florida: 'FL', Georgia: 'GA',
-  Hawaii: 'HI', Idaho: 'ID', Illinois: 'IL', Indiana: 'IN', Iowa: 'IA', Kansas: 'KS',
-  Kentucky: 'KY', Louisiana: 'LA', Maine: 'ME', Maryland: 'MD', Massachusetts: 'MA',
-  Michigan: 'MI', Minnesota: 'MN', Mississippi: 'MS', Missouri: 'MO', Montana: 'MT',
-  Nebraska: 'NE', Nevada: 'NV', 'New Hampshire': 'NH', 'New Jersey': 'NJ',
-  'New Mexico': 'NM', 'New York': 'NY', 'North Carolina': 'NC', 'North Dakota': 'ND',
-  Ohio: 'OH', Oklahoma: 'OK', Oregon: 'OR', Pennsylvania: 'PA', 'Rhode Island': 'RI',
-  'South Carolina': 'SC', 'South Dakota': 'SD', Tennessee: 'TN', Texas: 'TX',
-  Utah: 'UT', Vermont: 'VT', Virginia: 'VA', Washington: 'WA', 'West Virginia': 'WV',
-  Wisconsin: 'WI', Wyoming: 'WY', 'District of Columbia': 'DC',
-};
-const COUNTRY_WORDS = new Set(['United States', 'United States of America', 'USA', 'US']);
-const MAX_PLACE_CHARS = 20;
-
-// Full geocoder output ("Teddy Creek Road, Beaverhead County, Montana, United
-// States") reads fine on a map pin but overruns a diagonal remark label.
-// Trim it to a short "place, ST" pair — the county/city just before the
-// state, plus the state abbreviation — the way a driver would write it by
-// hand on a paper log (e.g. "Green Bay, WI").
-function shortenLocation(raw) {
-  if (!raw) return '';
-  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
-  while (parts.length && COUNTRY_WORDS.has(parts[parts.length - 1])) {
-    parts.pop();
-  }
-  if (!parts.length) return raw;
-
-  const last = parts[parts.length - 1];
-  const stateAbbr = US_STATE_ABBR[last] || (parts.length > 1 && /^[A-Z]{2}$/.test(last) ? last : null);
-  const place = stateAbbr && parts.length > 1 ? parts[parts.length - 2] : parts[0];
-  const shortPlace = place.length > MAX_PLACE_CHARS ? `${place.slice(0, MAX_PLACE_CHARS - 1)}…` : place;
-
-  return stateAbbr ? `${shortPlace}, ${stateAbbr}` : shortPlace;
-}
-
-const CHART_WIDTH = 960;
-const CHART_HEIGHT = 176; // 4 rows x 44px
-const ROW_HEIGHT = CHART_HEIGHT / ROWS.length;
-const LEFT_GUTTER = 160;
-const RIGHT_GUTTER = 70;
-const GRID_WIDTH = CHART_WIDTH - LEFT_GUTTER - RIGHT_GUTTER;
-
-const TOP_AXIS_HEIGHT = 22; // room for hour numbers above the grid
-const REMARKS_HEIGHT = 130; // room for the two-line remarks strip below the grid
-const VIEWBOX_HEIGHT = TOP_AXIS_HEIGHT + CHART_HEIGHT + REMARKS_HEIGHT;
-const GRID_TOP = TOP_AXIS_HEIGHT;
-const GRID_BOTTOM = GRID_TOP + CHART_HEIGHT;
-const REMARKS_BASELINE = GRID_BOTTOM + 14;
-
-const hourToX = (h) => LEFT_GUTTER + (h / 24) * GRID_WIDTH;
-const rowY = (rowIndex) => GRID_TOP + rowIndex * ROW_HEIGHT;
-const rowCenter = (rowIndex) => rowY(rowIndex) + ROW_HEIGHT / 2;
-
-function buildPath(segments) {
-  // Produces a single stepped polyline across all 4 rows, the way a real
-  // ELD trace looks: flat along the active status, vertical jump on change.
-  if (!segments.length) return '';
-  let d = '';
-  segments.forEach((seg, i) => {
-    const rowIndex = ROWS.findIndex((r) => r.key === seg.status);
-    const y = rowCenter(rowIndex);
-    const x1 = hourToX(seg.start);
-    const x2 = hourToX(seg.end);
-    if (i === 0) {
-      d += `M ${x1} ${y} L ${x2} ${y} `;
-    } else {
-      d += `L ${x1} ${y} L ${x2} ${y} `;
-    }
-  });
-  return d;
-}
-
-function formatHours(h) {
-  return `${h.toFixed(1).replace(/\.0$/, '')} hrs`;
-}
-
-// Leader-line lengths cycle through three lengths (instead of two) so the
-// now-taller two-line remark labels have room to stagger without overlapping.
-const LEADER_LENGTHS = [18, 42, 66];
-
-export default function DailyLogSheet({ day, date, segments, totals }) {
+export default function DailyLogSheet({ day, date, segments, totals, onDownload }) {
+  const theme = useTheme();
   const path = buildPath(segments);
   const hourTicks = Array.from({ length: 25 }, (_, i) => i); // 0..24, every hour
   const halfHourTicks = Array.from({ length: 24 }, (_, i) => i + 0.5); // 0.5..23.5
-  const remarkSegments = segments.filter(isRemarkSegment);
+  const remarks = layoutRemarks(segments.filter(isRemarkSegment));
+  const totalDayHours = segments.reduce((sum, s) => sum + (s.end - s.start), 0);
+
+  // colors.offwhite / colors.muted are tuned for the dark theme and go
+  // near-invisible on a light background, so the row labels and remark
+  // text derive from the active MUI theme instead — everything else in
+  // the chart (grid lines, amber trace) stays as-is since those already
+  // read fine in both modes.
+  const textStrong = theme.palette.text.primary;
+  const textMuted = theme.palette.text.secondary;
+  const rowBandFill = theme.palette.action.hover;
 
   return (
     <Box
@@ -130,15 +49,32 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
         p: { xs: 2, sm: 3 },
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 2 }}>
+      <Stack direction="row" alignItems="center" sx={{ mb: 2 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
           Day {day}
         </Typography>
         {date && (
-          <Typography variant="caption" sx={{ fontFamily: dataFont, color: 'text.secondary' }}>
+          <Typography variant="caption" sx={{ fontFamily: dataFont, color: 'text.secondary', ml: 1.5 }}>
             {date}
           </Typography>
         )}
+        <Box sx={{ flexGrow: 1 }} />
+        <Tooltip title="Download PDF">
+          <IconButton
+            size="small"
+            onClick={onDownload}
+            disabled={!onDownload}
+            sx={{
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 1,
+              color: 'text.secondary',
+              '&:hover': { color: 'primary.main', borderColor: 'primary.main' },
+            }}
+          >
+            <FileDownloadRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
       </Stack>
 
       <Box sx={{ overflowX: 'auto' }}>
@@ -155,7 +91,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
                 y={rowY(i)}
                 width={GRID_WIDTH}
                 height={ROW_HEIGHT}
-                fill={i % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent'}
+                fill={i % 2 === 0 ? rowBandFill : 'transparent'}
               />
               <line
                 x1={LEFT_GUTTER}
@@ -171,7 +107,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
                 textAnchor="end"
                 fontSize="12"
                 fontWeight="600"
-                fill={colors.offwhite}
+                fill={textStrong}
                 fontFamily="Inter, sans-serif"
               >
                 {row.label}
@@ -229,7 +165,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
                 y={GRID_TOP - 8}
                 textAnchor="middle"
                 fontSize="9.5"
-                fill={colors.muted}
+                fill={textMuted}
                 fontFamily={dataFont}
               >
                 {h === 0 ? 'MN' : h === 24 ? 'MN' : h === 12 ? 'N' : h % 12 || 12}
@@ -248,7 +184,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
             fontSize="10.5"
             fontWeight="700"
             letterSpacing="0.06em"
-            fill={colors.muted}
+            fill={textMuted}
             fontFamily="Inter, sans-serif"
           >
             REMARKS
@@ -261,11 +197,18 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
             stroke={colors.hairline}
             strokeWidth={1.5}
           />
-          {remarkSegments.map((seg, i) => {
-            const x = hourToX(seg.start);
-            const leaderLen = LEADER_LENGTHS[i % LEADER_LENGTHS.length];
-            const endX = x + leaderLen * 0.6;
-            const endY = REMARKS_BASELINE + leaderLen;
+          <text
+            x={CHART_WIDTH - RIGHT_GUTTER + 12}
+            y={REMARKS_BASELINE + 4}
+            textAnchor="start"
+            fontSize="11"
+            fontWeight="700"
+            fill={colors.amber}
+            fontFamily={dataFont}
+          >
+            {formatHours(totalDayHours)}
+          </text>
+          {remarks.map(({ seg, x, endX, endY }, i) => {
             const locationLine = shortenLocation(seg.location) || 'En Route';
             const activityLine = seg.label || seg.kind;
             return (
@@ -286,7 +229,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
                     y={endY + 3}
                     fontSize="9.5"
                     fontWeight="700"
-                    fill={colors.offwhite}
+                    fill={textStrong}
                     fontFamily="Inter, sans-serif"
                   >
                     {locationLine}
@@ -295,7 +238,7 @@ export default function DailyLogSheet({ day, date, segments, totals }) {
                     x={endX + 3}
                     y={endY + 14}
                     fontSize="9"
-                    fill={colors.muted}
+                    fill={textMuted}
                     fontFamily="Inter, sans-serif"
                   >
                     {activityLine}

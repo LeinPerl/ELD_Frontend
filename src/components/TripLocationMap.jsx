@@ -149,10 +149,10 @@ export default function TripLocationMap({ locations, onPickLocation }) {
         rowGap={0.5}
         sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        <Typography sx={{ fontWeight: 700, letterSpacing: '0.1em', fontSize: '0.8rem', color: '#ffffff' }}>
+        <Typography sx={{ fontWeight: 700, letterSpacing: '0.1em', fontSize: '0.8rem', color: 'text.primary' }}>
           ROUTE MAP
         </Typography>
-        <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', ml: 'auto' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary', ml: 'auto' }}>
           Use pin icons in each field to mark on map
         </Typography>
       </Stack>
@@ -219,7 +219,7 @@ export default function TripLocationMap({ locations, onPickLocation }) {
                 flexShrink: 0,
               }}
             />
-            <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 500 }}>
+            <Typography variant="caption" sx={{ color: 'text.primary', fontWeight: 500 }}>
               {item.label} 
             </Typography>
           </Box>

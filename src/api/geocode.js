@@ -1,4 +1,4 @@
-// Nominatim (OpenStreetMap's free geocoder) — no API key needed.
+
 // Usage-policy note for production: Nominatim asks for a max of ~1 request/sec
 // and a descriptive User-Agent. Browsers won't let fetch() set a custom
 // User-Agent, so for a real deployment, proxy these two calls through a
