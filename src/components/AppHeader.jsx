@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box, Stack, Typography, Switch, Divider } from '@mui/material';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
+import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import { useColorMode } from '../contexts/ColorModeContext';
 
 export default function AppHeader() {
@@ -25,15 +26,17 @@ export default function AppHeader() {
         borderColor: 'divider',
         px: { xs: 2, sm: 4 },
         py: 1.5,
+        width: '100%', // Ensures the header container spans the full width
+        boxSizing: 'border-box',
       }}
     >
       <Stack
         direction="row"
         alignItems="center"
-        justifyContent="space-between"
-        flexWrap="wrap"
-        rowGap={1}
+        justifyContent="space-between" // Pushes the two sub-stacks to opposite ends
+        sx={{ width: '100%' }}
       >
+        {/* Left Side: Brand and Label */}
         <Stack direction="row" alignItems="center" spacing={1.5}>
           <LocalShippingRoundedIcon sx={{ color: 'primary.main', fontSize: 26 }} />
           <Typography
@@ -55,27 +58,23 @@ export default function AppHeader() {
           </Typography>
         </Stack>
 
-        <Stack direction="row" alignItems="center" spacing={2.5}>
-          <Stack direction="row" alignItems="center" spacing={0.75}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'success.main' }} />
-            <Typography
-              variant="caption"
-              sx={{ fontWeight: 700, letterSpacing: '0.08em', color: 'success.main' }}
-            >
-              ONLINE
-            </Typography>
-          </Stack>
-
-          <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace' }}>
-            {time} · {utcLabel}
-          </Typography>
-
+        {/* Right Side: Time and Theme Toggle (Strictly at the end) */}
+        <Stack 
+          direction="row" 
+          alignItems="center" 
+          spacing={2.5}
+          sx={{ ml: 'auto' }} // Failsafe: pushes this stack to the far right even if the layout shifts
+        >
           <Stack direction="row" alignItems="center" spacing={0.5}>
             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
               {mode === 'dark' ? 'Night' : 'Day'}
             </Typography>
             <Switch size="small" checked={mode === 'dark'} onChange={toggleColorMode} color="primary" />
-            <DarkModeRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            {mode === 'dark' ? (
+              <DarkModeRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            ) : (
+              <LightModeRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            )}
           </Stack>
         </Stack>
       </Stack>

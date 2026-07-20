@@ -13,7 +13,7 @@ export default function CycleHoursField({ index, indexColor, value, onChange, er
         onChange={onChange}
         error={error}
         helperText={helperText}
-        InputProps={{ disableUnderline: true, sx: { fontSize: '1.05rem', fontWeight: 500 } }}
+        slotProps={{ input: { disableUnderline: true, sx: { fontSize: '1.05rem', fontWeight: 500 } } }}
       />
     </FieldCard>
   );

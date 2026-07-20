@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Container, Button, Typography, Stack, Grid, Chip, Alert } from '@mui/material';
+import { Box, Container, Button, Typography, Stack, Grid, Alert } from '@mui/material';
 import AppHeader from '../components/AppHeader';
 import LocationPicker from '../components/LocationPicker';
 import CycleHoursField from '../components/CycleHoursField';
 import TripLocationMap from '../components/TripLocationMap';
+import RestartDialog from '../components/RestartDialog'; // Import our new component!
+import AddPastLogsDialog from '../components/AddPastLogsDialog';
 import HelpFab from '../components/HelpFab';
 import { reverseGeocode } from '../api/geocode';
 import api from '../api/client';
@@ -30,6 +32,16 @@ export default function TripPlanner() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [selectedField, setSelectedField] = useState('currentLocation');
+  
+  // Clean states passing down data to the sub-component
+  const [restartDialogOpen, setRestartDialogOpen] = useState(false);
+  const [pendingTripData, setPendingTripData] = useState(null);
+  const [pastLogsDialogOpen, setPastLogsDialogOpen] = useState(false);
+  // 'restart' = cycle was already exhausted at trip start (a real restart is
+  // a valid choice there). 'preflight' = the trip just needs more hours than
+  // are left (restart isn't offered — only real past logs can resolve it).
+  const [pastLogsOrigin, setPastLogsOrigin] = useState('restart');
+  const [pastLogsError, setPastLogsError] = useState('');
 
   const setLocationField = (field) => (locationValue) => {
     setForm((prev) => ({ ...prev, [field]: locationValue }));
@@ -41,8 +53,6 @@ export default function TripPlanner() {
     if (errors.cycleUsed) setErrors((prev) => ({ ...prev, cycleUsed: null }));
   };
 
-  // Shared map click: fill in whichever field is currently "listening",
-  // reverse-geocoding the tapped point to a readable label.
   const handleMapPick = async (latlng) => {
     const field = selectedField;
     setForm((prev) => ({
@@ -79,8 +89,13 @@ export default function TripPlanner() {
     setSubmitError('');
     try {
       const { data } = await api.post('trips/plan/', form);
-      sessionStorage.setItem('eldlogs.tripResult', JSON.stringify({ trip: data, form }));
-      navigate('/result', { state: { trip: data, form } });
+
+      if (data.requires_restart || data.requires_past_logs) {
+        setPendingTripData(data);
+        setRestartDialogOpen(true);
+      } else {
+        proceedToResult(data);
+      }
     } catch (error) {
       const message = error?.response?.data?.message || error?.message || 'Failed to generate trip.';
       setSubmitError(message);
@@ -88,6 +103,71 @@ export default function TripPlanner() {
       setSubmitting(false);
     }
   };
+
+  const proceedToResult = (tripData) => {
+    sessionStorage.setItem('eldlogs.tripResult', JSON.stringify({ trip: tripData, form }));
+    navigate('/result', { state: { trip: tripData, form } });
+  };
+
+  const handleSubmitPastLogs = async (pastDailyHours) => {
+    setSubmitting(true);
+    setSubmitError('');
+    setPastLogsError('');
+    try {
+      const { data } = await api.post('trips/plan/', {
+        ...form,
+        past_daily_hours: pastDailyHours,
+      });
+
+      if (data.requires_restart || data.requires_past_logs) {
+        if (pastLogsOrigin === 'preflight') {
+          // A 34-hour restart was never a valid option for this trip — the
+          // cycle isn't exhausted, the logs just don't free up enough hours
+          // to cover it. Keep the past-logs dialog open and surface the
+          // shortfall inline instead of routing to the restart dialog.
+          setPastLogsError(
+            data.notice ||
+              'Your logs still don\u2019t leave enough cycle hours for this trip. Adjust your entries and try again.'
+          );
+        } else {
+          // Real history still shows the cycle maxed out at trip start — a
+          // genuine restart choice applies here, so hand off to that dialog.
+          setPastLogsDialogOpen(false);
+          setPendingTripData(data);
+          setRestartDialogOpen(true);
+        }
+      } else {
+        setPastLogsDialogOpen(false);
+        proceedToResult(data);
+      }
+    } catch (error) {
+      const message = error?.response?.data?.message || error?.message || 'Failed to recalculate cycle.';
+      setSubmitError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Fixed the missing curly braces here!
+  const handleConfirmRestart = async () => {
+    setRestartDialogOpen(false);
+    setSubmitting(true);
+    setSubmitError('');
+    
+    try {
+      const { data } = await api.post('trips/plan/', {
+        ...form,
+        trigger_restart: true,
+      });
+      
+      proceedToResult(data);
+    } catch (error) {
+      const message = error?.response?.data?.message || error?.message || 'Failed to apply restart layout.';
+      setSubmitError(message);
+    } finally {
+      setSubmitting(false);
+    }
+  }; // <-- Closes handleConfirmRestart successfully
 
   return (
     <Box sx={{ minHeight: '100vh' }}>
@@ -99,27 +179,13 @@ export default function TripPlanner() {
           <Typography variant="h3" sx={{ fontSize: { xs: '1.6rem', sm: '2rem' } }}>
             Truck Trip Planner
           </Typography>
-          <Chip
-            label="HOS COMPLIANT"
-            size="small"
-            sx={{
-              color: 'info.main',
-              border: '1px solid',
-              borderColor: 'info.main',
-              bgcolor: 'transparent',
-              fontWeight: 700,
-              letterSpacing: '0.06em',
-              fontSize: '0.7rem',
-            }}
-          />
         </Stack>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 640 }}>
-          Enter your route and cycle hours to generate a compliant driving plan. Type an
-          address or click the pin icon to mark locations on the map.
+          Enter your route and cycle hours to generate a compliant driving plan.
         </Typography>
 
         <Grid container spacing={2.5} sx={{ mb: 3 }}>
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <LocationPicker
               index={FIELD_META.currentLocation.index}
               indexColor={FIELD_META.currentLocation.color}
@@ -134,7 +200,7 @@ export default function TripPlanner() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <LocationPicker
               index={FIELD_META.pickupLocation.index}
               indexColor={FIELD_META.pickupLocation.color}
@@ -149,7 +215,7 @@ export default function TripPlanner() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <LocationPicker
               index={FIELD_META.dropoffLocation.index}
               indexColor={FIELD_META.dropoffLocation.color}
@@ -164,7 +230,7 @@ export default function TripPlanner() {
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <CycleHoursField
               index={FIELD_META.cycleUsed.index}
               indexColor={FIELD_META.cycleUsed.color}
@@ -203,6 +269,31 @@ export default function TripPlanner() {
           {submitting ? 'GENERATING…' : 'GENERATE TRIP PLAN'}
         </Button>
       </Container>
+
+      {/* Clean Modular Dialog */}
+      <RestartDialog 
+        open={restartDialogOpen}
+        cycleUsed={pendingTripData?.summary?.cycle_used_hours ?? form.cycleUsed}
+        notice={pendingTripData?.notice}
+        allowRestart={!pendingTripData?.requires_past_logs}
+        onClose={() => setRestartDialogOpen(false)}
+        onConfirmRestart={handleConfirmRestart} 
+        onAddLogs={() => {
+          setPastLogsOrigin(pendingTripData?.requires_past_logs ? 'preflight' : 'restart');
+          setPastLogsError('');
+          setRestartDialogOpen(false);
+          setPastLogsDialogOpen(true);
+        }}
+      />
+
+      <AddPastLogsDialog
+        open={pastLogsDialogOpen}
+        submitting={submitting}
+        onClose={() => setPastLogsDialogOpen(false)}
+        onSubmit={handleSubmitPastLogs}
+        externalError={pastLogsError}
+        onDirty={() => setPastLogsError('')}
+      />
 
       <HelpFab />
     </Box>

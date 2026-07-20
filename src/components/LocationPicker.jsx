@@ -70,16 +70,19 @@ export default function LocationPicker({
             placeholder={placeholder}
             error={error}
             helperText={helperText}
-            InputProps={{
-              ...params.InputProps,
-              disableUnderline: true,
-              sx: { fontSize: '1.05rem', fontWeight: 500 },
-              endAdornment: (
-                <>
-                  {loading ? <CircularProgress size={14} sx={{ mr: 1 }} /> : null}
-                  {params.InputProps.endAdornment}
-                </>
-              ),
+            slotProps={{
+              ...params.slotProps,
+              input: {
+                ...params.slotProps?.input,
+                disableUnderline: true,
+                sx: { fontSize: '1.05rem', fontWeight: 500 },
+                endAdornment: (
+                  <>
+                    {loading ? <CircularProgress size={14} sx={{ mr: 1 }} /> : null}
+                    {params.slotProps?.input?.endAdornment}
+                  </>
+                ),
+              },
             }}
           />
         )}

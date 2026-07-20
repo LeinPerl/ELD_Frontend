@@ -33,22 +33,49 @@ export default function HelpFab() {
         transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         sx={{ mt: -1.5 }}
       >
-        <Box sx={{ p: 2.5, maxWidth: 280 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-            Quick tips
-          </Typography>
-          <Stack spacing={1}>
-            <Typography variant="body2" color="text.secondary">
-              Type a place name for live search suggestions.
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Tap a field's pin icon, then click the map to mark that spot exactly.
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Cycle hours use the 70-hour / 8-day rule.
-            </Typography>
-          </Stack>
-        </Box>
+            <Box sx={{ p: 2.5, maxWidth: 280 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+        Hours of Service (HOS) Rules
+      </Typography>
+
+      <Stack spacing={1}>
+        <Typography variant="body2" color="text.secondary">
+          • 70-hour / 8-day duty cycle.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Maximum 11 driving hours.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Maximum 14-hour duty window.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • 30-minute break after 8 driving hours.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Fuel stop every 1,000 miles.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Pickup duration: 1 hour.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Drop-off duration: 1 hour.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • No adverse driving conditions.
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary">
+          • Long trips generate multiple ELD logs.
+        </Typography>
+      </Stack>
+    </Box>  
       </Popover>
     </>
   );

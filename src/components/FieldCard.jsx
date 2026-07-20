@@ -23,39 +23,57 @@ export default function FieldCard({
         height: '100%',
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 1.25 }}>
-        <Stack direction="row" spacing={1} alignItems="center">
-          <Typography
-            component="span"
-            sx={{ fontFamily: dataFont, fontSize: '0.7rem', fontWeight: 700, color: indexColor }}
-          >
-            {index}
-          </Typography>
-          <Typography
-            variant="caption"
-            sx={{ fontWeight: 700, letterSpacing: '0.1em', color: 'text.secondary' }}
-          >
-            {label}
-          </Typography>
-        </Stack>
+      <Box
+  sx={{
+    display: 'flex',
+    alignItems: 'center',
+    width: '100%',
+    mb: 1.25,
+  }}
+>
+  <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1, minWidth: 0 }}>
+    <Typography
+      component="span"
+      sx={{
+        fontFamily: dataFont,
+        fontSize: '0.7rem',
+        fontWeight: 700,
+        color: indexColor,
+      }}
+    >
+      {index}
+    </Typography>
 
-        {pin && (
-          <IconButton
-            size="small"
-            onClick={onPinClick}
-            title="Pin on the map below"
-            sx={{
-              border: '1px solid',
-              borderColor: pinActive ? 'primary.main' : 'divider',
-              borderRadius: 1,
-              color: pinActive ? 'primary.main' : 'text.secondary',
-              bgcolor: pinActive ? 'rgba(245,166,35,0.14)' : 'transparent',
-            }}
-          >
-            <PlaceRoundedIcon fontSize="small" />
-          </IconButton>
-        )}
-      </Stack>
+    <Typography
+      variant="caption"
+      sx={{
+        fontWeight: 700,
+        letterSpacing: '0.1em',
+        color: 'text.primary',
+      }}
+    >
+      {label}
+    </Typography>
+  </Stack>
+
+  {pin && (
+    <IconButton
+      size="small"
+      onClick={onPinClick}
+      title="Pin on the map below"
+      sx={{
+        ml: 'auto',
+        border: '1px solid',
+        borderColor: pinActive ? 'primary.main' : 'divider',
+        borderRadius: 1,
+        color: pinActive ? 'primary.main' : 'text.secondary',
+        bgcolor: pinActive ? 'rgba(245,166,35,0.14)' : 'transparent',
+      }}
+    >
+      <PlaceRoundedIcon fontSize="small" />
+    </IconButton>
+  )}
+</Box>
 
       {children}
     </Box>

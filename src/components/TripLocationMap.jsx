@@ -2,26 +2,60 @@ import { useEffect } from 'react';
 import { Box, Stack, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded';
-import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const DEFAULT_CENTER = [39.8283, -98.5795];
 
-const makeIcon = (color) =>
-  new L.Icon({
-    iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${color}.png`,
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+// Map matching each field to its sequence index text
+const FIELD_INDEXES = {
+  currentLocation: '01',
+  pickupLocation: '02',
+  dropoffLocation: '03',
+};
+
+// UPGRADED: Returns an L.divIcon that overlays HTML elements over the asset pin image
+const makeIndexedIcon = (color, indexText) => {
+  return L.divIcon({
+    html: `
+      <div style="position: relative; width: 25px; height: 41px;">
+        <!-- The default pin asset -->
+        <img src="https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${color}.png" 
+             style="width: 25px; height: 41px; display: block;" />
+        
+        <!-- The Badge: Styled text positioned at the upper right -->
+        <div style="
+          position: absolute;
+          top: -6px;
+          right: -14px;
+          background-color: #1e293b;
+          color: #ffffff;
+          font-family: monospace, sans-serif;
+          font-size: 10px;
+          font-weight: 800;
+          padding: 1px 4px;
+          border-radius: 4px;
+          border: 1px solid rgba(255, 255, 255, 0.4);
+          box-shadow: 0px 2px 4px rgba(0,0,0,0.3);
+          white-space: nowrap;
+          z-index: 1000;
+        ">
+          ${indexText}
+        </div>
+      </div>
+    `,
+    className: 'custom-indexed-marker', // Removes leaflet's default white background box styling
     iconSize: [25, 41],
     iconAnchor: [12, 41],
     popupAnchor: [1, -34],
-    shadowSize: [41, 41],
   });
+};
 
 const icons = {
-  currentLocation: makeIcon('blue'),
-  pickupLocation: makeIcon('green'),
-  dropoffLocation: makeIcon('orange'),
+  currentLocation: makeIndexedIcon('blue', FIELD_INDEXES.currentLocation),
+  pickupLocation: makeIndexedIcon('green', FIELD_INDEXES.pickupLocation),
+  dropoffLocation: makeIndexedIcon('orange', FIELD_INDEXES.dropoffLocation),
 };
 
 const legend = [
@@ -82,18 +116,20 @@ function ZoomControls() {
   );
 }
 
-// locations: { currentLocation, pickupLocation, dropoffLocation } each { label, lat, lng }
-// selectedField: which of those three keys the next map click will set
 export default function TripLocationMap({ locations, onPickLocation }) {
-  const markers = Object.entries(locations)
-    .filter(([, location]) => Number.isFinite(location?.lat) && Number.isFinite(location?.lng))
-    .map(([field, location]) => ({
+  const order = ['currentLocation', 'pickupLocation', 'dropoffLocation'];
+  
+  const markers = order
+    .map((field) => ({ field, location: locations[field] }))
+    .filter(({ location }) => Number.isFinite(location?.lat) && Number.isFinite(location?.lng))
+    .map(({ field, location }) => ({
       field,
       position: [location.lat, location.lng],
       label: location.label,
     }));
 
   const points = markers.map((marker) => marker.position);
+  const mapKey = `light-map-${points.length}`;
 
   return (
     <Box
@@ -113,21 +149,40 @@ export default function TripLocationMap({ locations, onPickLocation }) {
         rowGap={0.5}
         sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}
       >
-        <Typography sx={{ fontWeight: 700, letterSpacing: '0.1em', fontSize: '0.8rem', color: 'text.secondary' }}>
+        <Typography sx={{ fontWeight: 700, letterSpacing: '0.1em', fontSize: '0.8rem', color: '#ffffff' }}>
           ROUTE MAP
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{ color: 'rgba(255, 255, 255, 0.6)', ml: 'auto' }}>
           Use pin icons in each field to mark on map
         </Typography>
       </Stack>
 
       <Box sx={{ position: 'relative', height: 360, width: '100%' }}>
-        <MapContainer center={DEFAULT_CENTER} zoom={4} zoomControl={false} style={{ height: '100%', width: '100%' }}>
+        <MapContainer 
+          key={mapKey} 
+          center={DEFAULT_CENTER} 
+          zoom={4} 
+          zoomControl={false} 
+          style={{ height: '100%', width: '100%' }}
+        >
           <TileLayer
-            attribution="&copy; OpenStreetMap contributors"
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <MapClickHandler onPick={onPickLocation} />
+          
+          {points.length > 1 && (
+            <Polyline 
+              positions={points} 
+              pathOptions={{ 
+                color: '#17335b',      
+                weight: 3,             
+                dashArray: '8, 8',     
+                opacity: 0.7 
+              }} 
+            />
+          )}
+
           {markers.map((marker) => (
             <Marker key={marker.field} position={marker.position} icon={icons[marker.field]} />
           ))}
@@ -138,18 +193,36 @@ export default function TripLocationMap({ locations, onPickLocation }) {
 
       <Stack
         direction="row"
-        spacing={3}
-        justifyContent="center"
-        flexWrap="wrap"
-        sx={{ py: 2, borderTop: '1px solid', borderColor: 'divider' }}
+        sx={{
+          py: 2,
+          borderTop: '1px solid',
+          borderColor: 'divider',
+        }}
       >
         {legend.map((item) => (
-          <Stack direction="row" spacing={1} alignItems="center" key={item.field}>
-            <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: item.color }} />
-            <Typography variant="caption" color="text.secondary">
-              {item.label}
+          <Box
+            key={item.field}
+            sx={{
+              flex: 1,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 1,
+            }}
+          >
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: item.color,
+                flexShrink: 0,
+              }}
+            />
+            <Typography variant="caption" sx={{ color: '#ffffff', fontWeight: 500 }}>
+              {item.label} 
             </Typography>
-          </Stack>
+          </Box>
         ))}
       </Stack>
     </Box>
